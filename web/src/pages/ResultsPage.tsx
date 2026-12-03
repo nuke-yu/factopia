@@ -33,7 +33,10 @@ export default function ResultsPage() {
           <label htmlFor="run" className="label whitespace-nowrap">{t("运行")}</label>
           <select id="run" className="field w-auto num text-sm" value={runId} onChange={(e) => setParams({ run: e.target.value })}>
             {runs.data?.map((r) => (
-              <option key={r.run_id} value={r.run_id}>{tf("{a} · {b} · {c} 轮", { a: r.run_id, b: MARKET_LABEL[r.market], c: r.rounds })}</option>
+              <option key={r.run_id} value={r.run_id}>
+                {tf("{a} · {b} · {c} 轮", { a: r.run_id, b: MARKET_LABEL[r.market], c: r.rounds })}
+                {r.research?.id ? ` · ${r.research.id}` : ""}
+              </option>
             ))}
           </select>
         </div>

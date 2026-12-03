@@ -1,6 +1,7 @@
 """文本流程命令行（在 app 容器中运行，路径均为容器内路径）。
 
   python -m factopia.text collect --companies 5 --max-per-company 12      # 法国 AMF：采集原文
+  python -m factopia.text collect --dataset uk --companies 5 --max-per-company 12   # 英国 FCA NSM：采集原文
   python -m factopia.text demo                                              # 香港、英国模拟数据
   python -m factopia.text understand --dataset fr [--lexicon] [--max-docs N]   # 只显示预计花费，不调用大模型
   python -m factopia.text understand --dataset fr --yes [--budget 2]          # 确认后运行；达到预算上限即停止
@@ -14,7 +15,7 @@
 import argparse
 import json
 
-from factopia.text import amf, demo, glossary_suggest, review, signal, understand
+from factopia.text import amf, demo, glossary_suggest, nsm, review, signal, understand
 from factopia.text.common import DATASETS
 
 
@@ -22,6 +23,7 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="python -m factopia.text")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
+    c.add_argument("--dataset", default="fr", choices=("fr", "uk"))
     c.add_argument("--companies", type=int)
     c.add_argument("--only", nargs="*")
     c.add_argument("--start", default="2019-01-01")
@@ -59,7 +61,10 @@ def main() -> None:
     review.ensure_dir()
 
     if args.cmd == "collect":
-        meta = amf.collect(args.companies, args.start, args.end, args.max_per_company, args.only, args.include_inside)
+        if args.dataset == "uk":
+            meta = nsm.collect(args.companies, args.start, args.end, args.max_per_company, args.only)
+        else:
+            meta = amf.collect(args.companies, args.start, args.end, args.max_per_company, args.only, args.include_inside)
         print(f"共 {len(meta)} 篇公告")
     elif args.cmd == "demo":
         for ds in ("demo_hk", "demo_uk"):

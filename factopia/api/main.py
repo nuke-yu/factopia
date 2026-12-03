@@ -649,7 +649,7 @@ class IdeaUpdateIn(BaseModel):
 
 @app.post("/api/ideas")
 def ideas_create(body: IdeaIn):
-    """提交线索；论文渠道文件以 base64 传入（≤ 20 MB），提交后自动抽取候选因子（失败不影响提交）。"""
+    """提交线索；论文渠道文件以 base64 传入（≤ 100 MB），提交后自动抽取候选因子（失败不影响提交）。"""
     for m in body.markets:
         access.require(m, t("在其他地区市场提交线索"))
     I = _ideas()

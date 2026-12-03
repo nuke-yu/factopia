@@ -22,7 +22,7 @@ export default function VersionPicker({ pick }: { pick: ReturnType<typeof useVer
     <div className="flex flex-wrap items-center gap-3">
       <label className="text-sm flex items-center gap-2 whitespace-nowrap">{t("研究项目")}
         <select id="pick-project" className="field w-auto" value={id} onChange={(e) => set(e.target.value)}>
-          {list.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
+          {list.map((p) => <option key={p.id} value={p.id}>{p.title ? `${p.id} · ${p.title}` : p.id}</option>)}
         </select>
       </label>
       <label className="text-sm flex items-center gap-2 whitespace-nowrap">{t("版本")}

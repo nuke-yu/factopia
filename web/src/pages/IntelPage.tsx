@@ -315,7 +315,7 @@ const DIG_DROP_ZH: Record<string, string> = {
   empty_statement: t("事实正文为空"), evidence_not_verbatim: t("证据不是原文片段"), no_date: t("引用公告没有日期"),
   not_object: t("格式不是对象"),
 };
-const DIG_MARKET: Record<string, "hk" | "uk" | "fr"> = { fr: "fr", demo_hk: "hk", demo_uk: "uk" };
+const DIG_MARKET: Record<string, "hk" | "uk" | "fr"> = { fr: "fr", uk: "uk", demo_hk: "hk", demo_uk: "uk" };
 
 function DigPanel({ ds, instrument, company, filingId, onClose }:
   { ds: string; instrument: string; company: string; filingId: string | null; onClose: () => void }) {

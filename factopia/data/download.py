@@ -74,6 +74,8 @@ def main() -> None:
         odd = {s: c for s, c in currencies.items() if c not in (cfg["currency"], "GBp")}
 
         index = _download([cfg["index"]])
+        if index.empty:  # yfinance 偶发失败会返回空表；空表落盘会覆盖掉好数据且让组合构建 500
+            raise RuntimeError(f"{market}: 指数 {cfg['index']} 下载为空，保留旧 index.parquet，请重跑")
         index.to_parquet(out / "index.parquet", index=False)
 
         manifest["markets"][market] = {

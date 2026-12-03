@@ -32,7 +32,7 @@ PROMPT_FILE = Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.md"
 MARKETS = ("hk", "uk", "fr")
 MARKET_ZH = {"hk": "香港", "uk": "英国", "fr": "法国"}
 TEST_START = "2022-01-01"            # 测试期开始（与 RD-Agent 数据切分一致）
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = 100 * 1024 * 1024
 MAX_PROMPT_CHARS = 24000
 
 CHANNELS = {
@@ -69,6 +69,11 @@ PII = {
     "银行卡号": re.compile(r"\b(?:\d{4}[\s-]?){3}\d{4}\b"),
 }
 
+# 文档全文（论文 / 研报等出版作品原文）的检测规则：不含电子邮件。
+# 学术论文首页几乎必然印有作者联系方式（e-mail / web），这是公开出版信息而非客户
+# 个人身份数据，若不豁免则任何正规论文都无法提交；高风险类型对文档全文照常拦截。
+DOC_PII = {k: v for k, v in PII.items() if k != "电子邮件"}
+
 
 class IdeaError(ValueError):
     pass
@@ -100,11 +105,11 @@ def language(text: str) -> str:
     return "fr" if fr >= 3 else "en"
 
 
-def pii_hits(*texts: str) -> list[dict]:
-    """返回命中的敏感信息类型与位置（前后各 12 个字符，命中部分打码）。"""
+def pii_hits(*texts: tuple[str, str], rules: dict | None = None) -> list[dict]:
+    """返回命中的敏感信息类型与位置（前后各 12 个字符，命中部分打码）；rules 默认全量 PII。"""
     out = []
     for field, text in texts:
-        for kind, rx in PII.items():
+        for kind, rx in (rules or PII).items():
             for m in rx.finditer(text or ""):
                 s = m.group(0)
                 ctx = (text[max(0, m.start() - 12):m.start()] + "【" + s[:2] + "…】" + text[m.end():m.end() + 12]).replace("\n", " ")
@@ -281,9 +286,11 @@ def create(body: dict) -> dict:
         except Exception as e:
             raise IdeaError("文件内容无效") from e
         if len(raw) > MAX_BYTES:
-            raise IdeaError("文件超过 20 MB")
+            raise IdeaError("文件超过 100 MB")
         doc_text, pages = _extract_text(str(doc_in.get("name") or "document"), raw)
-    hits = pii_hits(("标题", title), ("内容", text), ("文档", doc_text))
+    hits = pii_hits(("标题", title), ("内容", text))
+    if doc_text:
+        hits += pii_hits(("文档", doc_text), rules=DOC_PII)
     if hits:
         raise IdeaError("内容中疑似包含个人身份信息，请删除后重新提交：" + "；".join(f"{h['type']}（{h['field']}：{h['context']}）" for h in hits[:5]))
     mkts = _clean_markets(body.get("markets"))
