@@ -23,7 +23,7 @@ glossary_suggest:
 # 通知类公告："报告已发布 / mise à disposition"一类的短文件。风险语气接近 0，混入同公司报告系列会制造假的
 # "变乐观 / 变悲观"。排除后不参与系列比较，页面上仍列出并标明原因。模拟数据集不适用（生成的公告本来就短）。
 series_filter:
-  datasets: [fr]
+  datasets: [fr, uk]
   min_paragraphs: 10            # 少于该段数：通知或 PDF 抽不出文字
   notice_max_paragraphs: 20     # 标题像通知、且少于该段数
   notice_title_pattern: "mise [àa] disposition|availability|available|disponibilit|publication (of|du|de)|publie son|publishes its|terms of availability|modalit[ée]s de mise|filed (today|on)|d[ée]p[ôo]t du"

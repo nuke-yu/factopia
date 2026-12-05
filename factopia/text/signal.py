@@ -24,6 +24,7 @@ from factopia.text.common import DATASETS, PRICES, concept_names, ds_dir, is_tab
 HOLD_DAYS = 63
 MIN_STOCKS = 5
 TOP_CITATIONS = 3
+MARKETS = {"fr": "法国", "hk": "香港", "uk": "英国"}   # compare() 的模拟 / 真实数据说明用
 
 
 def prices(dataset: str) -> pd.DataFrame:
@@ -303,8 +304,8 @@ def compare(horizon: int = 20) -> dict:
                      "event_pessimistic": e["events"]["pessimistic"], "event_optimistic": e["events"]["optimistic"],
                      "event_diff_t": et, "verdict": verdict})
     real = [r for r in rows if not r["simulated"] and r["n_days"]]
-    note = ("只有法国是真实数据；香港、英国为模拟数据（植入已知规律），用于验证流程能否找出规律，不构成研究结论"
-            if any(r["simulated"] for r in rows) else "")
+    sim = "、".join(MARKETS[r["market"]] for r in rows if r["simulated"])    # 模拟数据集随接入情况变化，动态生成
+    note = f"{sim}为模拟数据（植入已知规律），用于验证流程能否找出规律，不构成研究结论" if sim else ""
     out = {"horizon": horizon, "markets": rows, "note": note, "real_markets": [r["market"] for r in real], "rule": RULE_NOTE}
     write_json(ds_dir("fr").parent / "compare.json", out)
     return out

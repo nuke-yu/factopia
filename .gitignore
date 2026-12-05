@@ -25,9 +25,14 @@ web/*.tsbuildinfo
 .screenshots/
 /.workbuddy/
 
+# 演示 / 会话产物：PPT 生成会话目录（UUID 命名）、deck 导出与压缩包
+/????????-????-????-????-????????????/
+/factopia-deck/
+/factopia-deck*.zip
+
+# 学术论文 PDF：本地参考资料，不入库（需共享时用 git-lfs 或另行同步）
+/papers/
+
 # 云端部署用的 env（含密钥）
 .env.cloud
 docker/htpasswd
-
-# 论文 PDF（本地参考资料）
-papers/

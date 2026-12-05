@@ -153,7 +153,7 @@ function Submit({ meta, actor, setActor, onCreated, onUpdated, onCancelEdit, edi
       if (ch === "experience") input.period = x("period");
       if (ch === "feedback") input.feedback_role = x("feedback_role") || meta.feedback_roles[0];
       if (ch === "paper") {
-        if (file && file.size > 20 * 1024 * 1024) throw new Error(t("文件超过 20 MB"));
+        if (file && file.size > 100 * 1024 * 1024) throw new Error(t("文件超过 100 MB"));
         input.document = { source: x("source"), licence: x("licence"), licence_note: x("licence_note"), published: x("published"),
           sample_start: x("sample_start"), sample_end: x("sample_end"),
           ...(file ? { name: file.name, content_base64: await fileToBase64(file) } : {}) };
@@ -214,7 +214,7 @@ function Submit({ meta, actor, setActor, onCreated, onUpdated, onCancelEdit, edi
             {meta.feedback_roles.map((r) => <option key={r}>{t(r)}</option>)}</select></label>}
         {ch === "paper" && (
           <div className="grid gap-3 sm:grid-cols-2 border border-line rounded p-3">
-            {!editing && <label className="text-sm sm:col-span-2">{t("文件（PDF / TXT / Markdown，≤ 20 MB；也可只粘贴摘要）")}
+            {!editing && <label className="text-sm sm:col-span-2">{t("文件（PDF / TXT / Markdown，≤ 100 MB；也可只粘贴摘要）")}
               <input id="idea-file" type="file" accept=".pdf,.txt,.md" className="field mt-1" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>}
             {editing?.document?.name && (
               <p className="text-xs text-faint sm:col-span-2">{tf("当前文件：{name}；修改时不重新上传，原文件保留。", { name: editing.document.name })}</p>
