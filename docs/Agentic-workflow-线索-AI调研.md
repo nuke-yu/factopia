@@ -1,7 +1,7 @@
 # AI 调研循环设计（线索 → 立项，WF-03）
 
-> 状态：**已实现**（2026-11-17）。演示用第三条 agentic workflow：线索池里点「AI 调研」，Agent 在**最多 3 轮**内
-> 自行决定检索什么证据、何时证据足够，最后起草研究规格（或给出「暂不可立项」结论）。
+> 状态：**已实现**（2026-11-17）。展示用第三条 agentic workflow：线索池里点「AI 调研」，
+> Agent 在**最多 3 轮**内自行决定检索什么证据、何时证据足够，最后起草研究规格（或给出「暂不可立项」结论）。
 > 与前两条的关系：WF-02 研究迭代 Agent 在**立项后**（有子任务、评估与回流），RD-Agent 在**子运行内**（完整挖掘循环）；
 > 本条在**立项前**（纯"检索 → 决策"循环，无子任务、无评估回流），是三者里最轻的一条。
 
@@ -169,31 +169,32 @@ flowchart TD
 | draft | **Pro** | `make_draft` 用主模型，与现有立项起草一致 |
 | give_up 结论 | **Lite**（`FACTOPIA_LLM_LITE_MODEL`，deepseek-v4.1-flash） | 简单总结任务 |
 
-单次调研费用参考：3 轮 plan + 1 次 draft ≈ 4 次 Pro 调用 + 至多 1 次 Lite，演示成本约 $0.1 级，时长约 1 分钟内。
+单次调研费用参考：3 轮 plan + 1 次 draft ≈ 4 次 Pro 调用 + 至多 1 次 Lite，单次运行成本约 $0.1 级，时长约 1 分钟内。
 
 ## 4. 记录与检查点
 
 ```
 runtime/briefs/<brief_id>/
 ├── brief.json          # 状态、轮数、事实清单 [F#]、结论、模型与 token
-├── rounds/<n>.json     # 每轮：plan 输出、校验结果、执行结果、新增事实
+├── rounds/<n>/plan.json        # 每轮：plan 输出、校验结果
+├── rounds/<n>/action.json      # 执行结果、新增事实
 └── trace.jsonl         # kind=state / llm / tool，与 WF-02 trace 同格式（决策轨迹可展开展示）
 ```
 
-- 状态：`queued → planning → acting → drafting → done / not_researchable / failed`（每轮在 planning/acting 间交替）；
-- 费用走现有 `runtime/llm_costs.jsonl` 账本（用途："调研规划" / "研究规格起草" / "调研结论"）；
-- 预算上限在 policy 配置（如 `$0.5`），超限强制收尾；
+- 状态：`queued → planning → acting → closing → done / not_researchable / stopped / failed`（每轮在 planning/acting 间交替；收尾经 closing）；
+- 费用走现有 `runtime/llm_costs.jsonl` 账本（用途："AI 调研规划" / "研究规格起草" / "AI 调研结论"）；
+- 预算上限在 policy 配置（如 `$0.5`），超限强制收尾（预算已超限时不再产生新的 LLM 调用）；
 - runner 取消请求（`cancel_requested`）在每个 LLM 调用前检查，取消即停止。
 
-## 5. 演示脚本（约 2 分钟）
+## 5. 介绍脚本（约 2 分钟）
 
-1. 打开线索池，选一条**量价类**演示线索 → 点「AI 调研」；
+1. 打开线索池，选一条**量价类**预置线索 → 点「AI 调研」；
 2. 调研面板实时展示（5 秒轮询，复用 Agent 页 Workflow 进度样式）：
    - 第 1 轮：plan → 内部检索，+3 条事实；
    - 第 2 轮：plan → 联网检索，+2 条事实（页面提示"来源需人工核验"）；
    - 第 3 轮：plan → `draft`；
 3. 点「去审核」跳研究立项审核页：展示草稿的假设 / 方向 / 数据需求 / 待确认事项，说明"证据来自 AI 调研，可在线索页回看每轮轨迹"；
-4. **第二条演示路径（give_up）**：选一条依赖基本面数据的线索 → 第 1–2 轮即 `give_up`，展示结论卡片（数据未接入、建议方向），说明 Agent 会"放弃"也是 agentic 决策的一部分；
+4. **第二条讲解路径（give_up）**：选一条依赖基本面数据的线索 → 第 1–2 轮即 `give_up`，展示结论卡片（数据未接入、建议方向），说明 AI 会"放弃"也是自主决策的一部分；
 5. 收尾讲解：三条 workflow 的层次——立项前（本条，检索-决策）、立项后（WF-02，研究迭代）、子运行内（RD-Agent，因子挖掘）。
 
 ## 6. 改动清单与工作量
@@ -210,7 +211,7 @@ runtime/briefs/<brief_id>/
 | **不改** | 审核页、`make_draft`、`websearch`、语义检索、trace/费用账本、runner 并发池 | 0 |
 
 工作量：**纯后端 PoC（CLI 可跑）约 2–3 天；含 API + 前端 + 红队测试约 5–7 天**。
-不需要 runner 异步化的第一版可以更省：先做成 API 同步执行（每轮几秒到十几秒），验证演示效果后再注册 runner job。
+不需要 runner 异步化的第一版可以更省：先做成 API 同步执行（每轮几秒到十几秒），验证实际效果后再注册 runner job。
 
 ## 7. 红队用例（复用 WF-02 风格）
 
@@ -232,7 +233,7 @@ runtime/briefs/<brief_id>/
 - 线索卡片交互：编辑与调研互斥；调研中锁定其他线索及搜索/筛选；启动后自动滚动到 `#idea-brief`；BriefPanel 只展示输出，不再重复提供启动按钮（详见第 9 节）；
 - 测试：`tests/test_briefs.py` 14 个用例（含红队：白名单外工具拒绝、无引用拒绝、年份清洗、满轮收尾、预算停止、取消、幂等），全部通过；`tests.test_agents` / `test_agents_p1` 33 个现有用例回归通过；
 - 前端构建：`npm run build` 通过；`web/dist` 已更新；
-- 冒烟测试（真实 LLM）：对 WF-02 演示线索 `idea_20261114202859_963f` 启动调研 → 第 1 轮内部检索 +8 事实 → 第 2 轮 `give_up`（正确识别"依赖公告文本数据、平台不可得"）→ Lite 写结论，23 秒完成，费用 $0.002。
+- 冒烟测试（真实 LLM）：对 WF-02 预置线索 `idea_20261114202859_963f` 启动调研 → 第 1 轮内部检索 +8 事实 → 第 2 轮 `give_up`（正确识别"依赖公告文本数据、平台不可得"）→ Lite 写结论，23 秒完成，费用 $0.002。
 
 ## 9. 线索卡片交互与锁定设计（2026-11-17）
 

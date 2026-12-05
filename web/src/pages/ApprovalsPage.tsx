@@ -28,7 +28,7 @@ function SubmitPanel({ onDone }: { onDone: (sid: string) => void }) {
   if (pick.loading) return <Loading what={t("研究项目")} />;
   const c = check.data;
   return (
-    <Panel eyebrow={t("WB-05：立项预检 → 运行 → 组合与组合预检 → 报告 → 提交审批")} title={t("提交审批")}>
+    <Panel eyebrow={t("立项预检 → 运行 → 组合与组合预检 → 报告 → 提交审批")} title={t("提交审批")}>
       <div className="flex flex-col gap-3">
         <VersionPicker pick={pick} />
         {check.loading && <div className="label">{t("检查中…")}</div>}
@@ -195,7 +195,7 @@ function Detail({ sid, roles }: { sid: string; roles: string[] }) {
           )}
           <div className="flex flex-wrap items-center gap-3">
             <a className="btn" href={`/api/approvals/${sid}/evidence`}>{t("导出审计证据包")}</a>
-            <label className="text-sm flex items-center gap-2 ml-auto whitespace-nowrap">{t("演示身份")}
+            <label className="text-sm flex items-center gap-2 ml-auto whitespace-nowrap">{t("地区身份")}
               <select id="actor" className="field w-auto" value={actor} onChange={(e) => setActor(e.target.value)}>
                 {roles.map((r) => <option key={r} value={r}>{t(r)}</option>)}
               </select>
@@ -205,15 +205,15 @@ function Detail({ sid, roles }: { sid: string; roles: string[] }) {
       </Panel>
       {error && <ErrorBox error={error} />}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <Panel eyebrow={t("第 12.2.1 节：本地研究员（香港 → 英国 → 法国）→ 数据负责人 → 地区合规 → 模型风险 → 投资组合经理 → 运营")} title={t("审批路线")}>
+        <Panel eyebrow={t("本地研究员（香港 → 英国 → 法国）→ 数据负责人 → 地区合规 → 模型风险 → 投资组合经理 → 运营")} title={t("审批路线")}>
           <ol className="flex flex-col gap-1">
             {sub.steps.map((s, i) => <StepCard key={`${s.role}-${i}-${sub.current}`} s={s} i={i} sub={sub} actor={actor} onAct={act} />)}
           </ol>
           {sub.status === "in_review" && actor !== sub.steps[sub.current]?.role && (
-            <p className="text-xs text-faint mt-2">{tf("当前应由「{r}」处理；切换演示身份后操作。其他身份只能发表意见。", { r: t(sub.steps[sub.current]?.role ?? "") })}</p>
+            <p className="text-xs text-faint mt-2">{tf("当前应由「{r}」处理；切换地区身份后操作。其他身份只能发表意见。", { r: t(sub.steps[sub.current]?.role ?? "") })}</p>
           )}
         </Panel>
-        <Panel eyebrow={t("BR-23：只追加，每条记录上一条的哈希")} title={t("留痕")}>
+        <Panel eyebrow={t("只追加，每条记录上一条的哈希")} title={t("留痕")}>
           <ol className="flex flex-col gap-2 text-sm">
             {d.events.map((e) => (
               <li key={e.hash} className="border-b border-line pb-1.5">
@@ -252,12 +252,12 @@ export default function ApprovalsPage() {
           <h1 className="font-display text-xl font-semibold">{t("跨地区审批与审计")}</h1>
         </div>
         <span className="text-sm text-muted">{t("香港 → 伦敦 → 巴黎 · 例外处理 · 获批锁定 · 审计证据包")}</span>
-        <span className="ml-auto text-xs text-faint">{t("模拟审批：审批人为演示角色，不涉及真实人员")}</span>
+        <span className="ml-auto text-xs text-faint">{t("模拟审批：审批人为平台内置角色，不涉及真实人员")}</span>
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div className="flex flex-col gap-5">
           <SubmitPanel onDone={(id) => { list.reload(); setParams({ sid: id }); }} />
-          <Panel eyebrow={t("WB-02：当前环节、负责人、等待时长")} title={tf("提交（{n}）", { n: list.data.items.length })}>
+          <Panel eyebrow={t("当前环节、负责人、等待时长")} title={tf("提交（{n}）", { n: list.data.items.length })}>
             {list.data.items.length === 0 ? <p className="text-sm text-muted">{t("还没有提交。")}</p> : (
               <ul className="flex flex-col divide-y divide-line">
                 {list.data.items.map((s) => (

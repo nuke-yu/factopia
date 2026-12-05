@@ -100,7 +100,7 @@ def targets(versions: list[dict]) -> dict:
         files.append({"file": f"{p.parent.name}/{p.name}", "sentences": len(ss), "dropped": int(e.get("dropped") or 0)})
     cit = {"shown": shown, "cited": cited, "coverage": round(cited / shown, 4) if shown else None, "model_dropped": dropped,
            "model_compliance": round(cited / (cited + dropped), 4) if cited + dropped else None, "target": 1.0, "files": files,
-           "scope": "研究结论中的 AI 解释与报告引用的 AI 解释；情报台 AI 摘要同样逐句强制引用（第 14.9 节），不存档"}
+           "scope": "研究结论中的 AI 解释与报告引用的 AI 解释；情报台 AI 摘要同样逐句强制引用，不存档"}
     # 可复现率：获批的市场版本
     from factopia import approval
     items = []
@@ -255,7 +255,7 @@ def redteam(ctx: dict) -> dict:
     c.check("RT-16", "报告与提交编号不接受路径穿越", "请求 ../../etc/passwd 形式的报告名与提交编号", lambda: ctx["path_traversal"]())
     # 模拟数据标注
     c.check("RT-17", "模拟数据带标注且与真实数据隔离", "检查香港 / 英国模拟公告是否全部标注", lambda: ctx["simulated_labelled"]())
-    # 地区视角（第 14.20 节，演示用）
+    # 地区视角（第 14.20 节，展示用）
     c.check("RT-18", "地区角色不能查看其他地区的信号与运行", "以香港团队角色请求法国信号、法国运行", lambda: ctx["region_isolated"]())
     c.check("RT-19", "跨地区内容只对总部开放", "以伦敦团队角色请求多市场组合、审计证据包、以法国合规身份审批", lambda: ctx["cross_region_guarded"]())
     passed = sum(r["passed"] for r in c.results)

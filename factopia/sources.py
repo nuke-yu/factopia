@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 RUNTIME = Path(os.environ.get("FACTOPIA_RUNTIME", "/workspace/runtime"))
-SIMULATED_LABEL = "模拟数据，仅用于流程演示"
+SIMULATED_LABEL = "模拟数据，仅用于流程验证"
 # 文本信号研究每个市场使用的文本数据集（与 factopia/text/common.py 的 DATASETS 一致）
 TEXT_DATASETS = {"hk": "demo_hk", "uk": "uk", "fr": "fr"}   # 英国已接入 FCA NSM 真实公告（2026-11-26）
 SIMULATED = {"demo_hk", "demo_uk"}

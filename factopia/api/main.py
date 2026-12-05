@@ -47,7 +47,7 @@ app = FastAPI(title="Factopia API", version="0.1.0", docs_url="/api/docs", opena
 
 @app.middleware("http")
 async def _region_view(request, call_next):
-    """地区视角（第 14.20 节，演示用）：请求头 X-Factopia-Region 决定当前地区角色。"""
+    """地区视角（第 14.20 节，展示用）：请求头 X-Factopia-Region 决定当前地区角色。"""
     token = access.set_role(request.headers.get(access.HEADER) or request.cookies.get(access.COOKIE) or request.query_params.get("region"))
     try:
         return await call_next(request)
@@ -63,7 +63,7 @@ def _region_denied(request, exc):
 
 @app.get("/api/access")
 def access_info():
-    """当前地区角色、可选角色与策略（演示用，不是登录鉴权）。"""
+    """当前地区角色、可选角色与策略（本地视角，不是登录鉴权）。"""
     return access.info()
 
 
@@ -75,7 +75,7 @@ def _storage_not_ready(request, exc: PermissionError):
 
 def _json(path: Path):
     if not path.exists():
-        raise HTTPException(404, t("结果文件不存在：{name}（先运行 factopia.export）", name=path.name))
+        raise HTTPException(404, t("结果文件不存在：{name}（先运行生成该结果的命令：factopia.export / factopia.refdata）", name=path.name))
     return _cached_json(path, path.stat().st_mtime)
 
 
@@ -117,6 +117,29 @@ def _columns(df: pd.DataFrame) -> dict:
 @app.get("/api/health")
 def health():
     return {"status": "ok", "results": RESULTS.exists()}
+
+
+# ---------------------------------------------------------------- 设置菜单：模型选择
+
+@app.get("/api/settings/models")
+def settings_models():
+    """当前模型选择、可选项与费用（美元 / 百万 token）。环境变量映射只在配置里，不在界面出现。"""
+    from factopia import settings as runtime_settings
+    return runtime_settings.state()
+
+
+class ModelSettingsIn(BaseModel):
+    models: dict[str, str]
+
+
+@app.put("/api/settings/models")
+def settings_models_update(body: ModelSettingsIn):
+    """保存模型选择；平台调用立即生效，RD-Agent 新任务在下一次启动时生效。"""
+    from factopia import settings as runtime_settings
+    try:
+        return runtime_settings.save_models(body.models)
+    except runtime_settings.SettingsError as e:
+        raise HTTPException(422, str(e))
 
 
 @app.get("/api/overview")
@@ -491,7 +514,7 @@ class PreviewIn(BaseModel):
 
 @app.post("/api/research/preview")
 def research_preview(body: PreviewIn):
-    """提示词预览（RS-07）：调用 RD-Agent 场景子类运行时使用的同一个函数。"""
+    """提示词预览（RS-07）：调用 Factopia-Agent 场景子类运行时使用的同一个函数。"""
     _check_markets([body.market])
     spec = _prepare_spec(body.spec, lock=False)
     dates = split_dates(body.market, spec["horizon"])
@@ -500,7 +523,7 @@ def research_preview(body: PreviewIn):
 
 
 EDITABLE = ("hypothesis", "rationale", "directions", "exclusions", "falsification")
-LOCKED_BY = "研究员（演示，未登录）"
+LOCKED_BY = "研究员（未登录）"
 
 
 TEST_YEAR = re.compile(r"20(2[2-9]|[3-9]\d)\s*年?")
@@ -524,9 +547,9 @@ def _prepare_spec(raw: dict, lock: bool) -> dict:
             spec["seeds"] = seedlib.normalize(spec["seeds"])      # 编号以因子库为准重新校验，统计不入规格
         except seedlib.SeedError as e:
             raise HTTPException(422, str(e))
-    spec["signal_source"] = spec.get("signal_source") or "price_volume"     # price_volume：RD-Agent；text：文本信号研究（第 14.17 节）
+    spec["signal_source"] = spec.get("signal_source") or "price_volume"     # price_volume：Factopia-Agent；text：文本信号研究（第 14.17 节）
     if spec["signal_source"] not in ("price_volume", "text"):
-        raise HTTPException(422, t("信号来源须为 price_volume（量价，RD-Agent）或 text（文本信号）"))
+        raise HTTPException(422, t("信号来源须为 price_volume（量价，Factopia-Agent）或 text（文本信号）"))
     spec["markets"] = spec.get("markets") or []
     _check_markets(spec["markets"])
     ev = spec.get("evidence") or {}
@@ -702,7 +725,7 @@ def ideas_ai_hypothesis(iid: str):
 
 
 @app.post("/api/ideas/{iid}/extract")
-def ideas_extract(iid: str, by: str = Query("研究员（演示，未登录）", max_length=60)):
+def ideas_extract(iid: str, by: str = Query("研究员（未登录）", max_length=60)):
     _idea_check(iid)
     return _idea_call(_ideas().extract, iid, by)
 
@@ -841,7 +864,7 @@ def _version_rules(research_id: str, version: int, overrides: dict) -> dict:
             "portfolio_note": None if has_pf else "还没有完成的运行：组合生成后才能做组合预检",
             "focus": {m: {"run_id": e.get("run_id"), "loop": (e.get("focus") or {}).get("loop")} for m, e in st["markets"].items()},
             "overrides": overrides,
-            # 规则命中的处理状态（审批台的确认 / 例外）；合成违规演示时不显示
+            # 规则命中的处理状态（审批台的确认 / 例外）；合成违规样例时不显示
             "handling": None if overrides else _approval_mod().handling(research_id, version)}
 
 
@@ -991,7 +1014,7 @@ class ValidateIn(BaseModel):
 
 @app.post("/api/runs/{run_id}/validate")
 def start_validation(run_id: str, body: ValidateIn):
-    """对某一轮（默认 RD-Agent 最终采纳的轮次）排入可信度检查；已有排队或运行中的同一检查时直接返回该任务。"""
+    """对某一轮（默认 Factopia-Agent 最终采纳的轮次）排入可信度检查；已有排队或运行中的同一检查时直接返回该任务。"""
     d = _run_dir(run_id)
     run, rounds = _json(d / "run.json"), _json(d / "rounds.json")
     loop = body.loop
@@ -1021,7 +1044,7 @@ def _study_findings(markets: dict, rule: dict) -> list[dict]:
         ric_ok = ric is not None and ric * sign > 0
         if r is not None and br is not None and r > br and not ric_ok:
             out.append({"tone": "bad", "text": f"{name}：采纳轮次的收益高于起点（{br:.1%} → {r:.1%}），但 rank IC 为 {ric:.3f}，"
-                                                f"方向与假设相反——收益提高不是因为模型会给股票排序（第 8 章 #21）。"})
+                                                f"方向与假设相反——收益提高不是因为模型会给股票排序。"})
         elif ric_ok:
             out.append({"tone": "good", "text": f"{name}：采纳轮次的 rank IC 为 {ric:.3f}，方向与假设一致"
                                                  + ("，但幅度很小。" if abs(ric) < 0.02 else "。")})
@@ -1036,7 +1059,7 @@ def _study_findings(markets: dict, rule: dict) -> list[dict]:
         noise = cred.get("noise") or {}
         if noise.get("range"):
             lo, hi = noise["range"]
-            rep_ = f"（RD-Agent 当时报告 {noise['reported']:.1%}）" if noise.get("reported") is not None else ""
+            rep_ = f"（Factopia-Agent 当时报告 {noise['reported']:.1%}）" if noise.get("reported") is not None else ""
             out.append({"tone": "warn", "text": f"{name}：同一个模型，只改变打分相同的股票的先后顺序，测试期扣成本年化在 "
                                                  f"{lo:.1%} 至 {hi:.1%} 之间{rep_}——收益对并列顺序很敏感，单次回测的收益不能作为证据。"})
         for c in cred.get("checks", []):
@@ -1052,7 +1075,7 @@ def _study_findings(markets: dict, rule: dict) -> list[dict]:
                             "text": f"{name}：{v['n']} 组随机因子中有 {v['share']:.0%} 的收益不低于 AI 因子"
                                     f"{'，AI 因子明显好于随机' if c['ok'] else '，AI 因子与随机因子没有明显区别'}。"})
             if c["key"] == "reproduce" and c["ok"] is False:
-                out.append({"tone": "bad", "text": f"{name}：重新计算的因子值与 RD-Agent 当时的只有 {c['value']:.0%} 一致，代码可能用到了未来数据。"})
+                out.append({"tone": "bad", "text": f"{name}：重新计算的因子值与 Factopia-Agent 当时的只有 {c['value']:.0%} 一致，代码可能用到了未来数据。"})
     for m, e in markets.items():      # 研究结果诊断（第 14.11 节）
         d, name = ((e.get("focus") or {}).get("diagnostics")), MARKET_ZH[m]
         if not d:
@@ -1088,8 +1111,8 @@ def _study_findings(markets: dict, rule: dict) -> list[dict]:
     adopted = [x for _, x in rows if x.get("decision")]
     bad = [x for x in adopted if x.get("passed") is False]
     if bad:
-        out.append({"tone": "warn", "text": f"RD-Agent 采纳的 {len(adopted)} 轮中，{len(bad)} 轮没有通过可证伪测试："
-                                             "RD-Agent 的 AI 评审主要看收益，与事先写好的标准不一致。"})
+        out.append({"tone": "warn", "text": f"Factopia-Agent 采纳的 {len(adopted)} 轮中，{len(bad)} 轮没有通过可证伪测试："
+                                             "Factopia-Agent 的 AI 评审主要看收益，与事先写好的标准不一致。"})
     return out
 
 
@@ -1136,7 +1159,7 @@ def study_view(research_id: str, version: int):
 class ResearchTerminateIn(BaseModel):
     version: int | None = None          # 终止操作发生在哪个版本，仅用于追溯
     reason: str = "人工终止当前研究"
-    by: str = "研究员（演示，未登录）"
+    by: str = "研究员（未登录）"
 
 
 @app.get("/api/research/{research_id}/termination")
@@ -1303,7 +1326,7 @@ class FeedbackIn(BaseModel):
     market: str
     action: str
     note: str = ""
-    by: str = "研究员（演示，未登录）"
+    by: str = "研究员（未登录）"
 
 
 @app.post("/api/research/{research_id}/versions/{version}/portfolio/feedback")
@@ -1380,7 +1403,7 @@ def _approval_mod():
     return approval
 
 
-SUBMITTER = "发起研究员（演示，未登录）"
+SUBMITTER = "发起研究员（未登录）"
 
 
 def _materials(research_id: str, version: int) -> dict:
@@ -1402,7 +1425,7 @@ def _materials(research_id: str, version: int) -> dict:
             "quality": _json(qp) if qp.exists() else None, "text_pending": pending,
             "explanation": json.loads(exp.read_text(encoding="utf-8")) if exp.exists() else None,
             "translations": {"uses_text": uses_text, "pending_reviews": pending, "datasets": used,
-                             "waived_simulated": waived, "waived_note": "模拟数据集的复核要求不适用（仅用于流程演示，不得用于生产）" if waived else None}}
+                             "waived_simulated": waived, "waived_note": "模拟数据集的复核要求不适用（仅用于流程验证，不得用于生产）" if waived else None}}
 
 
 @app.get("/api/research/{research_id}/versions/{version}/submission-check")
@@ -1507,7 +1530,7 @@ def approval_evidence(sid: str):
     return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-# ---------------------------------------------------------------- 一键接入演示线（研究 → 审批 → 信号目录 → 模拟盘）
+# ---------------------------------------------------------------- 一键接入模拟盘（研究 → 审批 → 信号目录 → 模拟盘）
 
 DEMO_THRESHOLDS = {"rolling_rank_ic_60d_min": -0.05, "drawdown_vs_bench_max": -0.15}
 
@@ -1519,7 +1542,7 @@ class PaperDemoIn(BaseModel):
 
 @app.post("/api/research/{research_id}/versions/{version}/paper-demo")
 def paper_demo(research_id: str, version: int, body: PaperDemoIn | None = None):
-    """研究线结果一键接入演示线：补齐材料（组合 / 报告）→ 提交审批 → 自动走完全部审批步骤 →
+    """研究线结果一键接入模拟盘：补齐材料（组合 / 报告）→ 提交审批 → 自动走完全部审批步骤 →
     获批市场生成信号并接入模拟盘（排第一轮推进）。
 
     body.markets 可选（结果页市场勾选）：传入时只处理所选市场（可多选 / 单选），已接入且运行中的
@@ -1527,9 +1550,9 @@ def paper_demo(research_id: str, version: int, body: PaperDemoIn | None = None):
     不传时保持一键默认：运行中的市场跳过不重置。
 
     这是人为决策的入口：审批的门槛只看「有采纳轮次」，不看研究结论是否通过（判定否定 ≠ 不能观察），
-    研究员仍可把该版本接入演示线持续观察。全部审批留痕为「演示一键接入」，不构成生产部署。
+    研究员仍可把该版本接入演示线持续观察。全部审批留痕为「模拟盘一键接入」，不构成生产部署。
     """
-    access.require_cross_region(t("一键接入演示线"))
+    access.require_cross_region(t("一键接入模拟盘"))
     A = _approval_mod()
     P = _portfolio_mod()
     S = _signals_mod()
@@ -1548,7 +1571,7 @@ def paper_demo(research_id: str, version: int, body: PaperDemoIn | None = None):
     m = _materials(research_id, version)
     bad = A.preconditions(m)
     if bad:
-        raise HTTPException(422, t("还不能接入演示线：{bad}", bad="；".join(bad)))
+        raise HTTPException(422, t("还不能接入模拟盘：{bad}", bad="；".join(bad)))
     # 2) 选择提交：已获批复用；审批中的继续走完；都没有则自动提交
     subs = [s for s in A.list_all(research_id) if s["version"] == version]
     sub = next((A.load(s["id"]) for s in subs if s["status"] in ("approved", "approved_restricted")), None)
@@ -1556,10 +1579,10 @@ def paper_demo(research_id: str, version: int, body: PaperDemoIn | None = None):
         log.append(f"该版本已获批，复用提交 {sub['id']}")
     else:
         cur = next((s for s in subs if s["status"] == "in_review"), None)
-        sub = A.submit(m, SUBMITTER, "演示一键接入：自动提交") if cur is None else A.load(cur["id"])
+        sub = A.submit(m, SUBMITTER, "模拟盘一键接入：自动提交") if cur is None else A.load(cur["id"])
         log.append(f"{'已自动提交审批 ' + sub['id'] if cur is None else '已有审批中的提交 ' + sub['id'] + '，继续自动完成'}")
     # 3) 自动审批：逐步骤确认命中与模型例外 → 批准 → 运营完成部署核对（阈值与 seed 演示一致）
-    BY = "演示一键接入（自动审批）"
+    BY = "模拟盘一键接入（自动审批）"
     guard = 0
     try:
         while sub["status"] == "in_review" and guard < 24:
@@ -1568,13 +1591,13 @@ def paper_demo(research_id: str, version: int, body: PaperDemoIn | None = None):
             role, sid = step["role"], sub["id"]
             for h in list(step["hits"]) + [f"MODEL@{x}" for x in step["model_exceptions"]]:
                 if f"{role}|{h}" not in sub["rule_decisions"]:
-                    sub = A.act(sid, role, BY, "acknowledge", "演示一键接入：自动确认", h)
+                    sub = A.act(sid, role, BY, "acknowledge", "模拟盘一键接入：自动确认", h)
             if role == "运营 / 技术负责人":
-                sub = A.act(sid, role, BY, "complete", "演示一键接入：完成部署核对", None,
+                sub = A.act(sid, role, BY, "complete", "模拟盘一键接入：完成部署核对", None,
                             sub["approved_markets"], DEMO_THRESHOLDS,
                             A.current_fingerprint(sid, {"portfolio": P.load(research_id, version)}))
             else:
-                sub = A.act(sid, role, BY, "approve", "演示一键接入：批准")
+                sub = A.act(sid, role, BY, "approve", "模拟盘一键接入：批准")
     except A.ApprovalError as e:
         raise HTTPException(422, t("自动审批中断（可到审批台手动处理）：{e}", e=e))
     if sub["status"] not in ("approved", "approved_restricted"):
@@ -2041,7 +2064,7 @@ def _load_job(job_id: str) -> dict:
 
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str):
-    """任务状态与 RD-Agent 控制台输出的最后 40 行（准备数据阶段尚无进度事件时显示）。"""
+    """任务状态与 Factopia-Agent 控制台输出的最后 40 行（准备数据阶段尚无进度事件时显示）。"""
     job = _load_job(job_id)
     path = store.log_path(job_id)
     tail = path.read_text(errors="replace").splitlines()[-40:] if path.exists() else []
@@ -2074,7 +2097,7 @@ def job_resume_info(job_id: str):
 
 @app.post("/api/jobs/{job_id}/resume")
 def resume_job(job_id: str, body: ResumeIn):
-    """从断点继续：同一任务重新排队，RD-Agent 从最近的检查点续跑剩下的轮数（已完成的轮次与费用保留）。"""
+    """从断点继续：同一任务重新排队，Factopia-Agent 从最近的检查点续跑剩下的轮数（已完成的轮次与费用保留）。"""
     job = _load_job(job_id)
     access.require(job["market"], t("在该市场继续运行任务"))
     try:
@@ -2123,17 +2146,17 @@ class AgentIn(BaseModel):
 class AgentApproveIn(BaseModel):
     draft: dict | None = None
     run: bool = True
-    by: str = "研究员（演示，未登录）"
+    by: str = "研究员（未登录）"
 
 
 class AgentRejectIn(BaseModel):
     reason: str
-    by: str = "研究员（演示，未登录）"
+    by: str = "研究员（未登录）"
 
 
 class AgentStopIn(BaseModel):
     reason: str = "人工停止"
-    by: str = "研究员（演示，未登录）"
+    by: str = "研究员（未登录）"
 
 
 def _agent_visible(agent: dict) -> bool:

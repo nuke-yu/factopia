@@ -55,14 +55,21 @@ def llm_config(lite: bool = False, role: str = "main") -> dict:
       未配置或 403 时回退主模型（不会回退到 Lite）；
     - lite=True：简单任务，用 FACTOPIA_LLM_LITE_MODEL。
 
+    设置菜单保存的模型优先于 .env（runtime/settings/models.json）。
+
     返回的 lite_model 供 _chat 在“大模型无权限（403）”时自动降级：main 回退 Lite，
     critic 回退主模型；Lite 不自动回退。
     """
+    try:
+        from factopia import settings as runtime_settings
+        overrides = runtime_settings.model_overrides()
+    except Exception:
+        overrides = {}
     base = os.environ.get("FACTOPIA_LLM_BASE_URL")
-    model = os.environ.get("FACTOPIA_LLM_MODEL")
+    model = overrides.get("pro") or os.environ.get("FACTOPIA_LLM_MODEL")
     key = os.environ.get("FACTOPIA_LLM_API_KEY")
-    lite_model = (os.environ.get("FACTOPIA_LLM_LITE_MODEL") or "").strip()
-    critic_model = (os.environ.get("FACTOPIA_LLM_CRITIC_MODEL") or "").strip()
+    lite_model = (overrides.get("lite") or os.environ.get("FACTOPIA_LLM_LITE_MODEL") or "").strip()
+    critic_model = (overrides.get("critic") or os.environ.get("FACTOPIA_LLM_CRITIC_MODEL") or "").strip()
     if lite:
         chosen, fallback = (lite_model or model), (lite_model or None)
     elif role == "critic":
@@ -242,7 +249,7 @@ def _system_questions(d: dict, inputs: dict) -> list[str]:
                   + "、交收、披露与地区规则的差异，研究按各市场分别回测、分别判定。")
     if d.get("signal_source") == "text":
         qs.append("信号来源为文本（管理层风险表述变化）：开始运行时检验情报台的文本信号，不启动 RD-Agent；"
-                  "香港、英国为模拟数据（仅用于流程演示），法国 AMF 真实公告从 2024 年 8 月开始，测试期内数据不足。"
+                  "香港、英国为模拟数据（仅用于流程验证），法国 AMF 真实公告从 2024 年 8 月开始，测试期内数据不足。"
                   "起点为等权持有股票池（不使用文本信号，不是 RD-Agent 的 20 个基础因子），回撤按绝对回撤（扣成本）比较。"
                   "如需改为量价研究，请把信号来源改为量价。")
     for n in d["data_needs"]:
@@ -253,7 +260,7 @@ def _system_questions(d: dict, inputs: dict) -> list[str]:
                   + (f"（将作为约束发给 AI：{t['constraint_en']}）" if t["constraint_en"] else "（只在组合层使用）"))
     years = sorted(set(TEST_YEAR.findall(f"{inputs['hypothesis']} {inputs.get('direction', '')}")))
     if years or d["leak_flags"]:
-        qs.append(f"输入中提到测试期（2022 年起）的内容{('：' + '、'.join(years)) if years else ''}；保留会提前透露考题（MINE-11）。")
+        qs.append(f"输入中提到测试期（2022 年起）的内容{('：' + '、'.join(years)) if years else ''}；保留会提前透露考题。")
     return qs
 
 
