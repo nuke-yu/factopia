@@ -116,19 +116,24 @@ function AgentList() {
             <table className="w-full text-sm">
               <thead className="text-xs text-muted"><tr>
                 <th className="text-left py-1.5">{t("Agent")}</th><th className="text-left">{t("根研究")}</th>
-                <th className="text-left">{t("状态")}</th><th className="text-right">{t("版本")}</th>
-                <th className="text-right">{t("轮次")}</th><th className="text-right">{t("费用")}</th>
+                <th className="text-left">{t("状态")}</th><th className="text-left">{t("版本")}</th>
+                <th className="text-left">{t("轮次")}</th><th className="text-left">{t("费用")}</th>
                 <th className="text-left pl-3">{t("停止原因")}</th>
               </tr></thead>
               <tbody>
                 {list.data.map((a) => (
                   <tr key={a.agent_id} className="border-t border-line align-top">
                     <td className="py-2"><Link className="text-accent num text-xs" to={`/agents/${a.agent_id}`}>{a.agent_id}</Link></td>
-                    <td className="num text-xs">{a.root.research_id} v{a.root.version}<div className="text-faint">{a.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")}</div></td>
+                    <td className="text-xs">
+                      <div className="num">{a.root.research_id} v{a.root.version}<span className="text-faint"> · {a.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")}</span></div>
+                      {(a.idea_title || a.research_title_zh) && (
+                        <div className="text-[11px] text-faint truncate max-w-[36ch]">{a.idea_title || a.research_title_zh}</div>
+                      )}
+                    </td>
                     <td><StateBadge state={a.state} flash={POLLING.has(a.state) && a.state !== "awaiting_human"} /><div className="text-[11px] text-faint">{a.job_state}</div></td>
-                    <td className="num text-right">{a.current_version}</td>
-                    <td className="num text-right">{a.current_round} / {a.round_limit}</td>
-                    <td className="num text-right">${a.cost_usd.toFixed(4)}</td>
+                    <td className="num text-left">{a.current_version}</td>
+                    <td className="num text-left">{a.current_round} / {a.round_limit}</td>
+                    <td className="num text-left">${a.cost_usd.toFixed(4)}</td>
                     <td className="text-xs text-muted max-w-[30ch]">{a.stop_reason || "—"}</td>
                   </tr>
                 ))}
@@ -256,9 +261,12 @@ function AgentDetailView({ id }: { id: string }) {
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <div className="label">{t("研究 Agent")}</div>
-          <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{agent.agent_id}</h1>
-          <p className="text-sm text-muted mt-1">
-            {agent.root.research_id} v{agent.root.version} · {agent.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")} ·
+          <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{agent.root.research_id}</h1>
+          {(agent.idea_title || agent.research_title_zh) && (
+            <p className="text-sm text-muted mt-1">{agent.idea_title || agent.research_title_zh}</p>
+          )}
+          <p className="num text-xs text-faint mt-1">
+            {agent.agent_id} · v{agent.root.version} · {agent.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")} ·
             {" "}{tf("{n} 个交易日", { n: agent.root.horizon })}
           </p>
         </div>
@@ -564,8 +572,8 @@ function ChildJobsPanel({ items }: { items: AgentJob[] }) {
           <table className="w-full text-sm">
             <thead className="text-xs text-muted"><tr>
               <th className="text-left py-1.5">{t("市场")}</th><th className="text-left">{t("类型")}</th>
-              <th className="text-left">{t("状态")}</th><th className="text-right">{t("轮次")}</th>
-              <th className="text-right">{t("费用")}</th><th className="text-left pl-3">{t("运行编号")}</th><th className="text-left pl-3">{t("错误")}</th>
+              <th className="text-left">{t("状态")}</th><th className="text-left">{t("轮次")}</th>
+              <th className="text-left">{t("费用")}</th><th className="text-left pl-3">{t("运行编号")}</th><th className="text-left pl-3">{t("错误")}</th>
             </tr></thead>
             <tbody>
               {items.map((j) => {
@@ -576,8 +584,8 @@ function ChildJobsPanel({ items }: { items: AgentJob[] }) {
                     <td className="py-1.5">{MARKET_LABEL[j.market as Market] ?? j.market}</td>
                     <td>{j.kind === "validate" ? t("可信度检查") : j.kind === "text" ? t("文本信号") : t("Factopia-Agent")}</td>
                     <td><span className={j.state === "running" ? "state-flash" : "inline-flex"}><Badge tone={TONE[j.state] ?? "muted"}>{j.state_zh ? t(j.state_zh) : STATE_LABEL[j.state] ?? j.state}</Badge></span></td>
-                    <td className="num text-right">{j.rounds}</td>
-                    <td className="num text-right">${Number(j.cost_usd || 0).toFixed(4)}</td>
+                    <td className="num text-left">{j.rounds}</td>
+                    <td className="num text-left">${Number(j.cost_usd || 0).toFixed(4)}</td>
                     <td className="pl-3" style={j.run_id && !failed
                       ? { background: "color-mix(in oklab, var(--accent) 8%, transparent)" }
                       : undefined}>{j.run_id
@@ -857,10 +865,10 @@ function EvaluationView({ e }: { e: Record<string, any> }) {
         </div>
       )}
       <table className="w-full text-xs mt-2">
-        <thead className="text-muted"><tr><th className="text-left py-1">{t("指标")}</th><th className="text-right">rank IC</th><th className="text-right">{t("扣成本年化")}</th><th className="text-right">{t("最大回撤")}</th></tr></thead>
+        <thead className="text-muted"><tr><th className="text-left py-1">{t("指标")}</th><th className="text-left">rank IC</th><th className="text-left">{t("扣成本年化")}</th><th className="text-left">{t("最大回撤")}</th></tr></thead>
         <tbody>
-          <tr><td className="py-1">{t("父版本")}</td><td className="num text-right">{fix(parent.rank_ic, 4)}</td><td className="num text-right">{pct(parent.annual_return_with_cost)}</td><td className="num text-right">{pct(parent.max_drawdown_with_cost)}</td></tr>
-          <tr><td className="py-1">{t("子版本")}</td><td className="num text-right">{fix(child.rank_ic, 4)}</td><td className="num text-right">{pct(child.annual_return_with_cost)}</td><td className="num text-right">{pct(child.max_drawdown_with_cost)}</td></tr>
+          <tr><td className="py-1">{t("父版本")}</td><td className="num text-left">{fix(parent.rank_ic, 4)}</td><td className="num text-left">{pct(parent.annual_return_with_cost)}</td><td className="num text-left">{pct(parent.max_drawdown_with_cost)}</td></tr>
+          <tr><td className="py-1">{t("子版本")}</td><td className="num text-left">{fix(child.rank_ic, 4)}</td><td className="num text-left">{pct(child.annual_return_with_cost)}</td><td className="num text-left">{pct(child.max_drawdown_with_cost)}</td></tr>
         </tbody>
       </table>
       {e.success_criteria && <p className="text-xs text-faint mt-1">{t("预注册标准：")}{JSON.stringify(e.success_criteria)}</p>}

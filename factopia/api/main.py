@@ -167,13 +167,38 @@ def surface(horizon: int, market: str | None = Query(None, pattern="^(hk|uk|fr)$
     return {**data, "markets": {m: v for m, v in data["markets"].items() if access.can(m)}}
 
 
+def _idea_title_map() -> dict[str, str]:
+    """研究编号 → 来源线索标题（线索的 links.research 记录已转立项的研究版本）。"""
+    from factopia import ideas
+    out: dict[str, str] = {}
+    try:
+        for idea in ideas.all_ideas():
+            title = str(idea.get("title") or "").strip()
+            for ref in (idea.get("links") or {}).get("research") or []:
+                rid = str(ref).split(".v", 1)[0]
+                if rid and title:
+                    out.setdefault(rid, title)
+    except Exception:
+        pass
+    return out
+
+
 @app.get("/api/runs")
 def runs():
     items = []
+    idea_titles = _idea_title_map()
     for p in (RESULTS / "runs").glob("*/run.json"):
         run = _json(p)
         if access.can(run["market"]):                              # 地区视角
-            items.append({k: v for k, v in run.items() if k not in ("context", "log_dir")})
+            item = {k: v for k, v in run.items() if k not in ("context", "log_dir")}
+            try:
+                spec = _run_spec(run)
+            except Exception:
+                spec = None
+            rid = (run.get("research") or {}).get("id")
+            item["research_title_zh"] = (spec or {}).get("title_zh")
+            item["idea_title"] = idea_titles.get(rid) if rid else None
+            items.append(item)
     # 按真实开始时间倒序；不能按目录名排序：香港/英国/法国的 run_id 前缀不同，
     # 字典序会把旧 run 排到最前，导致「04 运行中」默认显示旧批次。
     items.sort(key=lambda r: str(r.get("started_at") or r.get("created_at") or r.get("run_id") or ""), reverse=True)
@@ -2205,11 +2230,20 @@ def _agent_trace(agent_id: str, limit: int = 200) -> list[dict]:
 def list_agents():
     """研究迭代 Agent 列表（按根研究的市场做地区过滤）。"""
     out = []
+    idea_titles = _idea_title_map()
     for agent in agent_store.list_agents():
         if not _agent_visible(agent):
             continue
         job = _agent_job(agent["agent_id"])
-        out.append({**agent, "job_state": job["state"] if job else None})
+        root = agent.get("root") or {}
+        rid, ver = root.get("research_id"), root.get("version")
+        try:
+            spec = store.load_version(rid, int(ver)) if rid and ver is not None else None
+        except Exception:
+            spec = None
+        out.append({**agent, "job_state": job["state"] if job else None,
+                    "research_title_zh": (spec or {}).get("title_zh"),
+                    "idea_title": idea_titles.get(rid) if rid else None})
     return out
 
 
@@ -2257,6 +2291,13 @@ def get_agent(agent_id: str):
             continue
     report_path = agent_store.dir_path(agent_id) / "report.md"
     root = agent.get("root") or {}
+    rid, ver = root.get("research_id"), root.get("version")
+    try:
+        spec = store.load_version(rid, int(ver)) if rid and ver is not None else None
+    except Exception:
+        spec = None
+    agent = {**agent, "research_title_zh": (spec or {}).get("title_zh"),
+             "idea_title": _idea_title_map().get(rid) if rid else None}
     return {"agent": agent, "rounds": _agent_rounds(agent), "children": children,
             "job": _job_public(job) if job else None,
             "report": report_path.read_text(encoding="utf-8") if report_path.exists() else None,

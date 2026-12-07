@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, MARKETS, type Job, type LiveState, type Market, type Round, type RunEvent } from "../api";
+import { api, MARKETS, type Job, type LiveState, type Market, type Round, type Run, type RunEvent } from "../api";
+import RunSelect from "../components/RunSelect";
 import { cssVar, fix, MARKET_LABEL, pct, reducedMotion, useAsync } from "../lib";
 import { t, tf } from "../i18n";
 import { Badge, ErrorBox, Loading, Notice, Panel, Seg, Tex, TexVars } from "../components/ui";
@@ -38,10 +39,8 @@ export default function RunPage() {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <label htmlFor="run-sel" className="label whitespace-nowrap">{t("运行")}</label>
-          <select id="run-sel" className="field w-auto num text-sm" value={runId} onChange={(e) => setParams({ run: e.target.value })}>
-            {!runId && <option value="">{t("等待运行开始…")}</option>}
-            {runs.data?.map((r) => <option key={r.run_id} value={r.run_id}>{r.research?.id ? `${r.research.id} v${r.research.version} · ` : ""}{r.run_id} · {MARKET_LABEL[r.market]} · {tf("{n} 轮", { n: r.rounds })}</option>)}
-          </select>
+          <RunSelect runs={runs.data ?? []} value={runId} onChange={(v) => setParams({ run: v })}
+            label={runLabel} id="run-sel" />
         </div>
       </div>
       {runs.error && <ErrorBox error={runs.error} />}
@@ -49,6 +48,10 @@ export default function RunPage() {
       {runId && <Replay key={runId} runId={runId} jobId={jobId || undefined} />}
     </div>
   );
+}
+
+function runLabel(r: Run) {
+  return `${r.research?.id ? `${r.research.id} v${r.research.version} · ` : ""}${r.run_id} · ${MARKET_LABEL[r.market]} · ${tf("{n} 轮", { n: r.rounds })}`;
 }
 
 /** 周期刷新：enabled 时每隔 ms 毫秒返回新的计数，用作 useAsync 的依赖。 */
