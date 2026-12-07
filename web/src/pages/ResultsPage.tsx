@@ -14,6 +14,7 @@ import { QuantileBars, QuantileNav } from "../components/charts/QuantileChart";
 import StudyPanel from "../components/StudyPanel";
 import ValidationPanel from "../components/ValidationPanel";
 import PitNotice from "../components/PitNotice";
+import RunSelect from "../components/RunSelect";
 import { t, tf, joinList } from "../i18n";
 
 export default function ResultsPage() {
@@ -21,24 +22,20 @@ export default function ResultsPage() {
   const [params, setParams] = useSearchParams();
   const runId = params.get("run") ?? runs.data?.find((r) => r.rounds >= 3)?.run_id ?? runs.data?.[0]?.run_id ?? "";
   const research = runs.data?.find((r) => r.run_id === runId)?.research;
+  const runLabel = (r: Run) =>
+    `${tf("{a} · {b} · {c} 轮", { a: r.run_id, b: MARKET_LABEL[r.market], c: r.rounds })}${r.research?.id ? ` · ${r.research.id}` : ""}`;
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
+      <div className="grid grid-cols-[auto_minmax(0,40%)] items-end gap-4">
+        <div className="min-w-0">
           <div className="label">{t("05 · 结果")}</div>
           <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{t("挖掘与验证结果")}</h1>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-w-0 items-center justify-end gap-2">
           <label htmlFor="run" className="label whitespace-nowrap">{t("运行")}</label>
-          <select id="run" className="field w-auto num text-sm" value={runId} onChange={(e) => setParams({ run: e.target.value })}>
-            {runs.data?.map((r) => (
-              <option key={r.run_id} value={r.run_id}>
-                {tf("{a} · {b} · {c} 轮", { a: r.run_id, b: MARKET_LABEL[r.market], c: r.rounds })}
-                {r.research?.id ? ` · ${r.research.id}` : ""}
-              </option>
-            ))}
-          </select>
+          <RunSelect runs={runs.data ?? []} value={runId} onChange={(v) => setParams({ run: v })}
+            label={runLabel} id="run" />
         </div>
       </div>
       <PitNotice />
