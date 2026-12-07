@@ -27,12 +27,12 @@ export default function ResultsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
+      <div className="grid grid-cols-[auto_minmax(0,40%)] items-end gap-4">
+        <div className="min-w-0">
           <div className="label">{t("05 · 结果")}</div>
           <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{t("挖掘与验证结果")}</h1>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-w-0 items-center justify-end gap-2">
           <label htmlFor="run" className="label whitespace-nowrap">{t("运行")}</label>
           <RunSelect runs={runs.data ?? []} value={runId} onChange={(v) => setParams({ run: v })}
             label={runLabel} id="run" />

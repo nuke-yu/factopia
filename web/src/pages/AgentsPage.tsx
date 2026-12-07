@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, MARKETS, type Agent, type AgentJob, type AgentRound, type AgentTrace, type Market, type ResearchTermination } from "../api";
 import { fix, pct, useAsync, MARKET_LABEL } from "../lib";
 import { Badge, ErrorBox, Loading, Notice, Panel, Stat, Toast } from "../components/ui";
+import HoverTooltip from "../components/HoverTooltip";
 import { t, tf } from "../i18n";
 
 const RUNNING = new Set(["queued", "observing", "diagnosing", "planning", "acting", "waiting_children", "evaluating"]);
@@ -31,6 +32,20 @@ type Stage = { key: string; kind: NoticeKind; text: string };
 
 function StateBadge({ state, flash = false }: { state: string; flash?: boolean }) {
   return <span className={flash ? "state-flash" : "inline-flex"}><Badge tone={TONE[state] ?? "muted"}>{STATE_LABEL[state] ?? state}</Badge></span>;
+}
+
+/** 根研究列：悬停显示完整投资假设；浮层限高，超出可滚动。 */
+function RootResearchCell({ agent: a }: { agent: Agent }) {
+  return (
+    <td className="text-xs min-w-[22rem]">
+      <HoverTooltip text={a.hypothesis_zh || ""} className="block">
+        <div className="num">{a.root.research_id} v{a.root.version}<span className="text-faint"> · {a.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")}</span></div>
+        {(a.hypothesis_zh || a.idea_title || a.research_title_zh) && (
+          <div className="text-[11px] text-faint truncate max-w-[60ch]">{a.hypothesis_zh || a.idea_title || a.research_title_zh}</div>
+        )}
+      </HoverTooltip>
+    </td>
+  );
 }
 
 function approvalLabel(decision?: string) {
@@ -122,14 +137,9 @@ function AgentList() {
               </tr></thead>
               <tbody>
                 {list.data.map((a) => (
-                  <tr key={a.agent_id} className="border-t border-line align-top">
+                  <tr key={a.agent_id} className="border-t border-line align-top transition-colors hover:bg-good/10">
                     <td className="py-2"><Link className="text-accent num text-xs" to={`/agents/${a.agent_id}`}>{a.agent_id}</Link></td>
-                    <td className="text-xs">
-                      <div className="num">{a.root.research_id} v{a.root.version}<span className="text-faint"> · {a.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")}</span></div>
-                      {(a.idea_title || a.research_title_zh) && (
-                        <div className="text-[11px] text-faint truncate max-w-[36ch]">{a.idea_title || a.research_title_zh}</div>
-                      )}
-                    </td>
+                    <RootResearchCell agent={a} />
                     <td><StateBadge state={a.state} flash={POLLING.has(a.state) && a.state !== "awaiting_human"} /><div className="text-[11px] text-faint">{a.job_state}</div></td>
                     <td className="num text-left">{a.current_version}</td>
                     <td className="num text-left">{a.current_round} / {a.round_limit}</td>
@@ -262,8 +272,12 @@ function AgentDetailView({ id }: { id: string }) {
         <div>
           <div className="label">{t("研究 Agent")}</div>
           <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{agent.root.research_id}</h1>
-          {(agent.idea_title || agent.research_title_zh) && (
-            <p className="text-sm text-muted mt-1">{agent.idea_title || agent.research_title_zh}</p>
+          {(agent.hypothesis_zh || agent.idea_title || agent.research_title_zh) && (
+            <p className="text-sm text-muted mt-1 max-w-[90ch]">
+              {agent.hypothesis_zh
+                ? <><span className="text-faint">{t("投资假设")}：</span>{agent.hypothesis_zh}</>
+                : (agent.idea_title || agent.research_title_zh)}
+            </p>
           )}
           <p className="num text-xs text-faint mt-1">
             {agent.agent_id} · v{agent.root.version} · {agent.root.markets.map((m) => MARKET_LABEL[m]).join(" / ")} ·

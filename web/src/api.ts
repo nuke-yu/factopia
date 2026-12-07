@@ -52,6 +52,7 @@ export type Run = {
   status: "done" | "incomplete";
   research?: { id: string; version: number; market: Market; horizon: number; job_id?: string } | null;
   research_title_zh?: string | null;
+  hypothesis_zh?: string | null;
   idea_title?: string | null;
 };
 
@@ -314,7 +315,7 @@ export type Agent = {
   approved: AgentApproval | null; cost_usd: number; costed_jobs: string[];
   usage: { prompt_tokens: number; completion_tokens: number }; child_jobs: string[];
   last_action: unknown; stop_reason: string | null; last_error: string | null; job_state?: string | null;
-  research_title_zh?: string | null; idea_title?: string | null;
+  research_title_zh?: string | null; hypothesis_zh?: string | null; idea_title?: string | null;
 };
 export type AgentFact = { id: string; key: string; market: Market | null; period: string; text: string; redacted: boolean };
 export type AgentRound = {

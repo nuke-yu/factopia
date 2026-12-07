@@ -31,13 +31,13 @@ export default function RunPage() {
   const runId = params.get("run") ?? (jobId ? "" : runs.data?.[0]?.run_id ?? "");
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
+      <div className="grid grid-cols-[auto_minmax(0,40%)] items-end gap-4">
+        <div className="min-w-0">
           <div className="label">{t("04 · 运行中")}</div>
           <h1 className="font-display text-2xl font-semibold tracking-wide mt-1">{t("AI 研究过程")}</h1>
           <p className="text-muted text-sm mt-1 max-w-[80ch]">{t("每一轮：AI 提出假设 → 写代码并自检修错 → 回测 → AI 评审并决定下一步。运行中每 5 秒刷新；已完成的运行可按真实时间戳加速回放。")}</p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-w-0 items-center justify-end gap-2">
           <label htmlFor="run-sel" className="label whitespace-nowrap">{t("运行")}</label>
           <RunSelect runs={runs.data ?? []} value={runId} onChange={(v) => setParams({ run: v })}
             label={runLabel} id="run-sel" />

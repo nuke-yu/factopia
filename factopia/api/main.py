@@ -197,6 +197,7 @@ def runs():
                 spec = None
             rid = (run.get("research") or {}).get("id")
             item["research_title_zh"] = (spec or {}).get("title_zh")
+            item["hypothesis_zh"] = (spec or {}).get("hypothesis_zh")
             item["idea_title"] = idea_titles.get(rid) if rid else None
             items.append(item)
     # 按真实开始时间倒序；不能按目录名排序：香港/英国/法国的 run_id 前缀不同，
@@ -2243,6 +2244,7 @@ def list_agents():
             spec = None
         out.append({**agent, "job_state": job["state"] if job else None,
                     "research_title_zh": (spec or {}).get("title_zh"),
+                    "hypothesis_zh": (spec or {}).get("hypothesis_zh"),
                     "idea_title": idea_titles.get(rid) if rid else None})
     return out
 
@@ -2297,6 +2299,7 @@ def get_agent(agent_id: str):
     except Exception:
         spec = None
     agent = {**agent, "research_title_zh": (spec or {}).get("title_zh"),
+             "hypothesis_zh": (spec or {}).get("hypothesis_zh"),
              "idea_title": _idea_title_map().get(rid) if rid else None}
     return {"agent": agent, "rounds": _agent_rounds(agent), "children": children,
             "job": _job_public(job) if job else None,
